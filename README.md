@@ -21,8 +21,7 @@ Không cần khởi tạo. Mỗi loại event chỉ nên dùng một trong hai h
 | Biến | Ý nghĩa |
 | --- | --- |
 | `SHARD` | số shard của service, mặc định 1 |
-| `REALTIME_SERVICE` | địa chỉ `realtime`, mặc định `realtime:21821` |
-| `RTCLIENT_DRY_RUN=1` | chạy thử: vẫn gửi tất cả, chỉ đếm event đáng lẽ bỏ và hỏi `IsSubscribed` xem bỏ có đúng không |
+| `REALTIMESERVICE` | địa chỉ `realtime`, mặc định `realtime:21821` |
 | `RTCLIENT_MANUAL_CLOSE=1` | không tự bắt SIGTERM |
 
 Pod phải nhận được kết nối từ `realtime` ở cổng `24222`.

@@ -84,7 +84,6 @@ type config struct {
 	shardIndex int
 	shardTotal int
 	inCluster  bool // wait for realtime and retry when it is unavailable
-	dryRun     bool // send everything, only count what would have been dropped
 
 	batchDelay   time.Duration
 	syncInterval time.Duration
@@ -95,11 +94,10 @@ func configFromEnv() config {
 	total, _ := strconv.Atoi(os.Getenv("SHARD"))
 	total = max(total, 1)
 	cfg := config{
-		realtime:     realtimeAddrs(os.Getenv("REALTIME_SERVICE")),
+		realtime:     realtimeAddrs(os.Getenv("REALTIMESERVICE")),
 		shardIndex:   header.GetHostShard(total),
 		shardTotal:   total,
 		inCluster:    os.Getenv("KUBERNETES_SERVICE_HOST") != "",
-		dryRun:       os.Getenv("RTCLIENT_DRY_RUN") == "1",
 		batchDelay:   500 * time.Millisecond,
 		syncInterval: 3 * time.Second,
 		syncTimeout:  time.Second,
@@ -195,7 +193,7 @@ func (h *helper) publish(topics []string, event *header.Event) {
 		return
 	}
 	p := h.peerOf(accid)
-	kept := p.filter("batch", accid, topics)
+	kept := p.match(accid, topics)
 	if len(kept) == 0 {
 		return
 	}
@@ -214,7 +212,7 @@ func (h *helper) publishFast(topics []string, event *header.Event) error {
 		return err
 	}
 	p := h.peerOf(accid)
-	kept := p.filter("fast", accid, topics)
+	kept := p.match(accid, topics)
 	if len(kept) == 0 {
 		return nil
 	}

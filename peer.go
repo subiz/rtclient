@@ -105,64 +105,24 @@ func notify(c chan struct{}) {
 
 // ---- topics ----
 
-// match returns the topics that have a listener. sure is false when that is
-// unknown: all the topics are returned.
-func (p *peer) match(accid string, topics []string) (matched []string, sure bool) {
+// match returns the topics that have a listener, none to drop the event. All
+// the topics are returned when that is unknown.
+func (p *peer) match(accid string, topics []string) []string {
 	if !p.h.ownAccount(accid) {
-		return topics, false
+		return topics
 	}
 	p.lock.Lock()
 	defer p.lock.Unlock()
 	if !p.synced {
-		return topics, false
+		return topics
 	}
+	var matched []string
 	for _, topic := range topics {
 		if _, has := p.topics[topic]; has {
 			matched = append(matched, topic)
 		}
 	}
-	return matched, true
-}
-
-// filter returns the topics to publish to, none to drop the event.
-func (p *peer) filter(path, accid string, topics []string) []string {
-	matched, sure := p.match(accid, topics)
-	if !sure {
-		return topics
-	}
-	if len(matched) > 0 {
-		return matched
-	}
-	if p.h.cfg.dryRun {
-		p.checkSkip(accid, topics)
-		return topics
-	}
-	return nil
-}
-
-// at most this many IsSubscribed run at once during a dry run
-var dryRunSlots = make(chan struct{}, 32)
-
-// checkSkip asks realtime whether an event was right to be dropped.
-func (p *peer) checkSkip(accid string, topics []string) {
-	select {
-	case dryRunSlots <- struct{}{}:
-	default:
-		return
-	}
-	topics = slices.Clone(topics)
-	go func() {
-		defer func() { <-dryRunSlots }()
-		ctx, cancel := context.WithTimeout(context.Background(), fastTimeout)
-		defer cancel()
-		out, err := p.client.IsSubscribed(ctx, &header.PsMessage{AccountId: accid, Topics: topics})
-		switch {
-		case err != nil:
-		case out.GetId() == "":
-		default:
-			log.Err(accid, errors.New("rtclient: would drop an event with a listener"), "RTCLIENT_DRY_RUN", topics)
-		}
-	}()
+	return matched
 }
 
 // Subscribe receives the topics that got their first listener. Answering
@@ -561,12 +521,9 @@ func (p *peer) sendOnce(batch []*entry) (sent int, err error) {
 // refilter drops the events that turn out to have no listener: some were
 // queued before the topics were known.
 func (p *peer) refilter(batch []*entry) []*entry {
-	if p.h.cfg.dryRun {
-		return batch
-	}
 	kept := batch[:0]
 	for _, e := range batch {
-		topics, _ := p.match(e.accid, e.topics)
+		topics := p.match(e.accid, e.topics)
 		if len(topics) == 0 {
 			continue
 		}

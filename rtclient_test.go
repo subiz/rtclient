@@ -86,10 +86,6 @@ func (f *fakeRealtime) Fire(ctx context.Context, m *header.PsMessage) (*header.E
 	return &header.Empty{}, nil
 }
 
-func (f *fakeRealtime) IsSubscribed(ctx context.Context, m *header.PsMessage) (*header.Id, error) {
-	return &header.Id{}, nil
-}
-
 func (f *fakeRealtime) SyncInterest(ctx context.Context, r *header.RealtimeSubSyncRequest) (*header.RealtimeInterest, error) {
 	f.lock.Lock()
 	if f.old {
@@ -560,16 +556,6 @@ func TestCloseSendsTheQueue(t *testing.T) {
 	h.close()
 }
 
-func TestDryRunSendsEverything(t *testing.T) {
-	rt := startRealtime(t, "127.0.0.1:0")
-	h := startClient(t, func(c *config) { c.dryRun = true }, rt)
-	waitSynced(t, h)
-	h.publish([]string{userTopic("us1")}, ev("a"))
-	rt.expect("a")
-	h.publishFast([]string{userTopic("us1")}, ev("b"))
-	rt.expect("b")
-}
-
 func TestAccountOf(t *testing.T) {
 	if _, err := accountOf([]string{"a.account.acc1"}, nil); err != errNoEvent {
 		t.Error(err)
@@ -695,7 +681,7 @@ func TestInitInCluster(t *testing.T) {
 		lis.Close()
 	}
 	cmd := exec.Command(os.Args[0], "-test.run=^TestInitInCluster$")
-	cmd.Env = append(os.Environ(), "RTCLIENT_TEST_INIT=1", "KUBERNETES_SERVICE_HOST=x", "SHARD=8", "REALTIME_SERVICE=realtime:21821")
+	cmd.Env = append(os.Environ(), "RTCLIENT_TEST_INIT=1", "KUBERNETES_SERVICE_HOST=x", "SHARD=8", "REALTIMESERVICE=realtime:21821")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
